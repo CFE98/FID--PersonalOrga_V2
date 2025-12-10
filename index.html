@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>FID- PersonalOrga</title>
+
+<!-- jsPDF + AutoTable (für PDF-Export) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js"></script>
+
+<style>
+/* =========================
+   Grundlayout / Farben
+   ========================= */
+:root{
+  --bg:#0f2a44;        /* dunkelblau Basis */
+  --panel:#203553;     /* etwas heller */
+  --accent:#FFA500;    /* orange */
+  --accent-strong:#FFB733;
+  --tile-text:#0D1B2A; /* dunkles blau für Kacheln Text */
+  --white:#ffffff;
+  --table-row:#1B3B5C;
+}
+
+*{box-sizing:border-box}
+body{
+  font-family:Arial, Helvetica, sans-serif;
+  margin:0;
+  padding:20px;
+  background:var(--bg);
+  color:var(--white);
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+}
+
+/* Überschrift */
+h1{
+  margin:0 0 18px 0;
+  text-align:center;
+  color:var(--accent);
+  letter-spacing:1px;
+  font-size:1.6rem;
+}
+
+/* Abschnittstitel */
+.section-title{
+  font-weight:700;
+  color:var(--accent);
+  margin-top:18px;
+  margin-bottom:8px;
+  font-size:1.05rem;
+}
+
+/* -------------------------
+   Allgemein / Kopf
+   ------------------------- */
+#general-header{
+  max-width:1200px;
+  margin:auto;
+  margin-bottom:10px;
+}
+.header-row{
+  display:flex;
+  gap:14px;
+  align-items:center;
+  margin-bottom:8px;
+  flex-wrap:wrap;
+}
+.header-row label{
+  font-weight:600;
+  display:flex;
+  gap:6px;
+  flex-direction:column;
+  font-size:0.95rem;
+  color:#fff;
+}
+
+/* Inputs */
+input[type="text"], input[type="date"], select {
+  border-radius:6px;
+  border: none;
+  padding:8px 10px;
+  background:#fff;
+  color:#111;
+  font-size:0.95rem;
+  outline: none;
+}
+
+/* Specific sizes */
+#activity, #operator { width:260px; }
+#external-name { width:200px; padding:8px; }
+
+/* -------------------------
+   Personalliste Kacheln
+   ------------------------- */
+#person-list, #external-list {
+  display:grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap:8px;
+  max-width:1200px;
+  margin:10px auto 20px auto;
+}
+
+.person {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:8px 10px;
+  background:var(--accent);
+  border-radius:8px;
+  cursor:pointer;
+  color:var(--tile-text);
+  font-weight:700;
+  justify-content:flex-start;
+  transition:all .12s ease;
+  user-select:none;
+}
+.person:hover { background:var(--accent-strong); }
+.person input[type="checkbox"]{ transform:scale(1.05); margin-left:2px; }
+
+/* make checkbox + name left-aligned visually */
+.person span { display:inline-block; margin-left:4px; }
+
+/* -------------------------
+   Zusammenfassung
+   ------------------------- */
+#summary {
+  max-width:1200px;
+  margin:auto;
+  background:var(--panel);
+  padding:14px;
+  border-radius:10px;
+  box-shadow:0 4px 16px rgba(0,0,0,0.25);
+}
+
+#summary table{
+  width:100%;
+  border-collapse:collapse;
+  table-layout:fixed;
+  color:var(--white);
+  font-size:0.95rem;
+}
+#summary th, #summary td{
+  padding:8px 10px;
+  border:1px solid var(--accent);
+  text-align:center;
+  vertical-align:middle;
+  word-wrap:break-word;
+}
+#summary th{
+  background:var(--accent);
+  color:var(--tile-text);
+  font-weight:700;
+}
+#summary tr:nth-child(even){ background:var(--table-row); }
+#summary tr:hover{ background: rgba(255,183,51,0.12); }
+#summary td:first-child, #summary td:nth-child(2){ text-align:left; }
+#summary td:first-child{ color:var(--accent); font-weight:700; }
+
+/* compact selects in table */
+#summary select, #summary input[type="date"]{
+  padding:6px 8px;
+  border-radius:6px;
+  border:none;
+  font-size:0.9rem;
+}
+
+/* total */
+#total-hours{ margin-top:10px; font-weight:700; text-align:right; color:var(--accent); }
+
+/* pdf button */
+#pdf-button{
+  margin-top:12px;
+  padding:9px 14px;
+  border-radius:8px;
+  background:var(--accent);
+  color:var(--tile-text);
+  border:none;
+  font-weight:700;
+  cursor:pointer;
+}
+
+/* responsive helpers */
+.container-centered{ max-width:1200px; margin:auto; }
+
+/* =========================
+   MOBILE OPTIMIERUNG
+   ========================= */
+@media (max-width: 900px) {
+
+  body { padding:12px; }
+
+  h1{ font-size:1.3rem; }
+  .section-title{ font-size:1rem; margin-top:14px; margin-bottom:8px; }
+
+  /* Kopf: stack */
+  .header-row{
+    flex-direction:column;
+    align-items:flex-start;
+    gap:8px;
+  }
+  .header-row label{ width:100%; }
+
+  /* Inputs full width on mobile */
+  #activity, #operator, input[type="date"], select, #external-name {
+    width:100% !important;
+    font-size:1rem;
+  }
+
+  /* Person tiles: 1 column on small screens, 2 on medium */
+  #person-list, #external-list{ grid-template-columns: repeat(1, 1fr); gap:8px; }
+  @media (min-width:600px){ #person-list, #external-list{ grid-template-columns: repeat(2, 1fr);} }
+
+  .person { padding:10px; font-size:0.98rem; }
+
+  /* Summary table more compact */
+  #summary { padding:10px; }
+  #summary table{ font-size:0.9rem; }
+  #summary th, #summary td{ padding:6px 8px; }
+
+  /* Make Start/End cells stack controls vertically to save width */
+  #summary td:nth-child(3), #summary td:nth-child(4) {
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+    align-items:flex-start;
+  }
+
+  /* PDF Button full width on mobile */
+  #pdf-button { width:100%; padding:12px; font-size:1rem; border-radius:8px; }
+
+}
+
+/* =========================
+   PRINT STYLES (falls gedruckt)
+   ========================= */
+@media print {
+  body{ background:#fff; color:#000; }
+  #summary{ box-shadow:none; background:#fff; border: none; }
+  #person-list, #external-list, .person { display:none; } /* nur Zusammenfassung drucken */
+  h1{ color:#000; }
+  #summary th { background:#e6a04c !important; color:#000 !important; -webkit-print-color-adjust:exact; }
+}
+</style>
+</head>
+
+<body>
+
+<h1>FID- PersonalOrga</h1>
+
+<!-- Allgemein Kopf -->
+<div class="section-title">Allgemein</div>
+<div id="general-header" class="container-centered">
+
+  <div class="header-row">
+    <label>Tätigkeit
+      <input id="activity" type="text" placeholder="Kurzbeschreibung der Tätigkeit">
+    </label>
+
+    <label>Bearbeiter
+      <input id="operator" type="text" placeholder="Name des Bearbeiters">
+    </label>
+  </div>
+
+  <div class="header-row">
+    <label>Datum Start
+      <input id="global-start-date" type="date">
+    </label>
+
+    <label>Stunde
+      <select id="global-start-hour"><option value=""></option></select>
+    </label>
+
+    <label>Minute
+      <select id="global-start-minute"><option value=""></option></select>
+    </label>
+  </div>
+
+  <div class="header-row">
+    <label>Datum Ende
+      <input id="global-end-date" type="date">
+    </label>
+
+    <label>Stunde
+      <select id="global-end-hour"><option value=""></option></select>
+    </label>
+
+    <label>Minute
+      <select id="global-end-minute"><option value=""></option></select>
+    </label>
+  </div>
+
+</div>
+
+<!-- Personal -->
+<div class="section-title">Feuerwehr-Personal</div>
+<div id="person-list" class="container-centered"></div>
+
+<!-- Externe -->
+<div class="section-title">Externe Personen hinzufügen</div>
+<div class="header-row container-centered" style="margin-bottom:12px;">
+  <input id="external-name" type="text" placeholder="Name der externen Person">
+  <button onclick="addExternal()">Hinzufügen</button>
+</div>
+<div id="external-list" class="container-centered"></div>
+
+<!-- Zusammenfassung -->
+<div id="summary" class="container-centered">
+  <table>
+    <thead>
+      <tr>
+        <th style="width:12%;">Stunden (h)</th>
+        <th style="width:28%;">Name</th>
+        <th style="width:30%;">Startdatum & Zeit</th>
+        <th style="width:30%;">Enddatum & Zeit</th>
+      </tr>
+    </thead>
+    <tbody id="selected-list"></tbody>
+  </table>
+
+  <div id="total-hours">Gesamtstunden: 0 h</div>
+
+  <button id="pdf-button">PDF erstellen</button>
+</div>
+
+<!-- =========================
+     JavaScript (alle Funktionen)
+     ========================= -->
+<script>
+/* -------------------------
+   Daten (Personen)
+   ------------------------- */
+const feuerwehr = [
+"Aicher Johannes","Antlinger Hubert II","Bauer Hubert","Baumgartner Alexander","Baumgartner Simon",
+"Dietach Alois","Dietach Helmut","Doblinger Gerhard","Dunzinger Manuel","Dunzinger Robert","Dunzinger Stefan",
+"Ecker Andreas","Ecker Sandra","Eder Heinz","Eichlberger Christoph","Eichlberger Klaus","Eisterer Wolfgang",
+"Enzlmüller Günther","Falkner David","Falkner Johannes","Falkner Manfred","Falkner Tina","Fent Christoph",
+"Fent Jürgen","Gaisböck Andreas","Grininger David","Grininger Hermann","Grininger Peter","Großfurtner Anja",
+"Großfurtner Elias","Großfurtner Jochen","Haidvogl Christian","Hellmair Daniel","Hellmair Mario",
+"Holzinger Felix","Humer Jakob","Humer Lukas","Humer Michael","Kaufmann Maximilian","Kolmhofer Florian",
+"Kolmhofer Matthias","Kolmhofer Tobias","Kutzenberger Andreas","Kutzenberger Markus","Lauber Christian",
+"Lauber Maximilian","Maier Klaus","Mayrhofer Leopold","Miggisch Florian","Mitterberger Franz",
+"Mitterberger Peter","Mörtlbauer Stephan","Moser Oliver","Ortbauer Christian","Ortbauer Helmut",
+"Osterkorn Franz","Osterkorn Walter jun.","Panhölzl Marco","Razenböck Johannes","Ringer Manfred",
+"Schmid Günther","Sommergruber Rene","Steinböck Ernst","Steinböck Hannes","Wagner Gerhard","Wagner Julian",
+"Wagner Mario","Wagner Markus","Wohlthan Anna","Wohlthan Felix","Wohlthan Johannes","Wöß Holger Johann"
+];
+
+let externe = [];
+let summaryData = {}; // { name: {startDate, startHour, startMinute, endDate, endHour, endMinute} }
+
+/* -------------------------
+   UI refs
+   ------------------------- */
+const personList = document.getElementById('person-list');
+const externalList = document.getElementById('external-list');
+const selectedList = document.getElementById('selected-list');
+const totalHoursDiv = document.getElementById('total-hours');
+
+const globalStartDate = document.getElementById('global-start-date');
+const globalEndDate = document.getElementById('global-end-date');
+const globalStartHour = document.getElementById('global-start-hour');
+const globalStartMinute = document.getElementById('global-start-minute');
+const globalEndHour = document.getElementById('global-end-hour');
+const globalEndMinute = document.getElementById('global-end-minute');
+
+/* -------------------------
+   Vorbelegung Datum (heute)
+   ------------------------- */
+const today = new Date().toISOString().split('T')[0];
+globalStartDate.value = today;
+globalEndDate.value = today;
+
+/* -------------------------
+   Fill hour & minute selects
+   ------------------------- */
+for (let h = 0; h <= 23; h++) {
+  const o1 = document.createElement('option'); o1.value = h; o1.textContent = String(h).padStart(2,'0');
+  globalStartHour.appendChild(o1.cloneNode(true));
+  globalEndHour.appendChild(o1.cloneNode(true));
+}
+[0,15,30,45].forEach(m=>{
+  const o = document.createElement('option'); o.value = m; o.textContent = String(m).padStart(2,'0');
+  globalStartMinute.appendChild(o.cloneNode(true));
+  globalEndMinute.appendChild(o.cloneNode(true));
+});
+
+/* -------------------------
+   Render Feuerwehr Tiles
+   ------------------------- */
+function renderFeuerwehr(){
+  personList.innerHTML = '';
+  feuerwehr.forEach(name=>{
+    const tile = document.createElement('div');
+    tile.className = 'person';
+    tile.innerHTML = `<input type="checkbox"><span>${name}</span>`;
+    const cb = tile.querySelector('input');
+
+    // clicking tile toggles checkbox
+    tile.addEventListener('click', (e)=>{
+      // avoid double toggle if clicked directly on checkbox (event bubbling)
+      if(e.target.tagName.toLowerCase() === 'input') return;
+      cb.checked = !cb.checked;
+      cb.checked ? addToSummary(name) : removeFromSummary(name);
+    });
+
+    // checkbox change
+    cb.addEventListener('change', ()=>{
+      cb.checked ? addToSummary(name) : removeFromSummary(name);
+    });
+
+    personList.appendChild(tile);
+  });
+}
+
+/* -------------------------
+   External persons
+   ------------------------- */
+function addExternal(){
+  const el = document.getElementById('external-name');
+  const name = el.value.trim();
+  if(!name) return;
+  if(externe.includes(name) || feuerwehr.includes(name)) { el.value=''; return; }
+  externe.push(name);
+  el.value='';
+  renderExternal();
+  addToSummary(name);
+}
+function renderExternal(){
+  externalList.innerHTML='';
+  externe.forEach(name=>{
+    const tile = document.createElement('div');
+    tile.className='person';
+    tile.innerHTML = `<input type="checkbox" checked><span>${name}</span>`;
+    const cb = tile.querySelector('input');
+    tile.addEventListener('click',(e)=>{
+      if(e.target.tagName.toLowerCase() === 'input') return;
+      cb.checked = !cb.checked;
+      cb.checked ? addToSummary(name) : removeFromSummary(name);
+    });
+    cb.addEventListener('change',()=>{ cb.checked ? addToSummary(name) : removeFromSummary(name); });
+    externalList.appendChild(tile);
+  });
+}
+
+/* -------------------------
+   Hours calc (supports multi-day)
+   ------------------------- */
+function calcHours(sd, sh, sm, ed, eh, em){
+  if(!sd || !ed) return 0;
+  if(sh === "" || sm === "" || eh === "" || em === "") return 0;
+  const start = new Date(`${sd}T${String(sh).padStart(2,'0')}:${String(sm).padStart(2,'0')}:00`);
+  const end   = new Date(`${ed}T${String(eh).padStart(2,'0')}:${String(em).padStart(2,'0')}:00`);
+  const diffMs = end - start;
+  if(isNaN(diffMs) || diffMs <= 0) return 0;
+  return diffMs / 3600000;
+}
+
+/* -------------------------
+   Summary: add / remove / render
+   ------------------------- */
+function addToSummary(name){
+  if(summaryData[name]) return;
+  summaryData[name] = {
+    startDate: globalStartDate.value || '',
+    startHour: globalStartHour.value || '',
+    startMinute: globalStartMinute.value || '',
+    endDate: globalEndDate.value || '',
+    endHour: globalEndHour.value || '',
+    endMinute: globalEndMinute.value || ''
+  };
+  renderSummary();
+}
+function removeFromSummary(name){
+  delete summaryData[name];
+  // also uncheck tile checkboxes (feuerwehr + external)
+  document.querySelectorAll('#person-list .person, #external-list .person').forEach(tile=>{
+    const span = tile.querySelector('span');
+    const cb = tile.querySelector('input');
+    if(span && cb && span.textContent.trim() === name) cb.checked = false;
+  });
+  renderSummary();
+}
+
+function renderSummary(){
+  selectedList.innerHTML='';
+  let total = 0;
+  Object.entries(summaryData).forEach(([name, t])=>{
+    const hours = calcHours(t.startDate,t.startHour,t.startMinute,t.endDate,t.endHour,t.endMinute);
+    total += hours;
+
+    const tr = document.createElement('tr');
+
+    // Stunden
+    const tdHours = document.createElement('td'); tdHours.textContent = hours.toFixed(2);
+
+    // Name + checkbox (left-aligned)
+    const tdName = document.createElement('td');
+    const cb = document.createElement('input'); cb.type='checkbox'; cb.checked=true;
+    cb.addEventListener('change', ()=>{
+      if(!cb.checked) removeFromSummary(name);
+    });
+    tdName.appendChild(cb);
+    tdName.appendChild(document.createTextNode(' ' + name));
+
+    // Start cell (date + hour + minute)
+    const tdStart = document.createElement('td');
+    const startDateInput = document.createElement('input'); startDateInput.type='date'; startDateInput.value = t.startDate || '';
+    startDateInput.addEventListener('change', ()=>{ summaryData[name].startDate = startDateInput.value; renderSummary(); });
+
+    const startHourSelect = document.createElement('select');
+    startHourSelect.innerHTML = `<option value=""></option>` + [...Array(24).keys()].map(h=>`<option value="${h}">${String(h).padStart(2,'0')}</option>`).join('');
+    startHourSelect.value = (t.startHour === undefined) ? '' : String(t.startHour);
+
+    const startMinuteSelect = document.createElement('select');
+    startMinuteSelect.innerHTML = `<option value=""></option>` + [0,15,30,45].map(m=>`<option value="${m}">${String(m).padStart(2,'0')}</option>`).join('');
+    startMinuteSelect.value = (t.startMinute === undefined) ? '' : String(t.startMinute);
+
+    startHourSelect.addEventListener('change', ()=>{ summaryData[name].startHour = startHourSelect.value; renderSummary(); });
+    startMinuteSelect.addEventListener('change', ()=>{ summaryData[name].startMinute = startMinuteSelect.value; renderSummary(); });
+
+    tdStart.appendChild(startDateInput);
+    tdStart.appendChild(document.createTextNode(' '));
+    tdStart.appendChild(startHourSelect);
+    tdStart.appendChild(document.createTextNode(':'));
+    tdStart.appendChild(startMinuteSelect);
+
+    // End cell
+    const tdEnd = document.createElement('td');
+    const endDateInput = document.createElement('input'); endDateInput.type='date'; endDateInput.value = t.endDate || '';
+    endDateInput.addEventListener('change', ()=>{ summaryData[name].endDate = endDateInput.value; renderSummary(); });
+
+    const endHourSelect = document.createElement('select');
+    endHourSelect.innerHTML = `<option value=""></option>` + [...Array(24).keys()].map(h=>`<option value="${h}">${String(h).padStart(2,'0')}</option>`).join('');
+    endHourSelect.value = (t.endHour === undefined) ? '' : String(t.endHour);
+
+    const endMinuteSelect = document.createElement('select');
+    endMinuteSelect.innerHTML = `<option value=""></option>` + [0,15,30,45].map(m=>`<option value="${m}">${String(m).padStart(2,'0')}</option>`).join('');
+    endMinuteSelect.value = (t.endMinute === undefined) ? '' : String(t.endMinute);
+
+    endHourSelect.addEventListener('change', ()=>{ summaryData[name].endHour = endHourSelect.value; renderSummary(); });
+    endMinuteSelect.addEventListener('change', ()=>{ summaryData[name].endMinute = endMinuteSelect.value; renderSummary(); });
+
+    tdEnd.appendChild(endDateInput);
+    tdEnd.appendChild(document.createTextNode(' '));
+    tdEnd.appendChild(endHourSelect);
+    tdEnd.appendChild(document.createTextNode(':'));
+    tdEnd.appendChild(endMinuteSelect);
+
+    tr.appendChild(tdHours);
+    tr.appendChild(tdName);
+    tr.appendChild(tdStart);
+    tr.appendChild(tdEnd);
+    selectedList.appendChild(tr);
+  });
+
+  totalHoursDiv.textContent = `Gesamtstunden: ${total.toFixed(2)} h`;
+
+  // Keep tiles checkboxes in sync with summaryData
+  document.querySelectorAll('#person-list .person, #external-list .person').forEach(tile=>{
+    const span = tile.querySelector('span');
+    const cb = tile.querySelector('input');
+    if(span && cb){
+      cb.checked = !!summaryData[span.textContent.trim()];
+    }
+  });
+}
+
+/* -------------------------
+   initialize on load
+   ------------------------- */
+renderFeuerwehr();
+renderExternal();
+renderSummary();
+
+/* -------------------------
+   PDF Export (A4) - uses individual times from summaryData
+   ------------------------- */
+document.getElementById('pdf-button').addEventListener('click', async ()=>{
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+
+  // styles
+  const pageWidth = doc.internal.pageSize.getWidth();
+
+  // Title
+  doc.setFontSize(18);
+  doc.setTextColor(13, 34, 66); // dark blue accents
+  doc.text('FID – PersonalOrga', pageWidth/2, 18, { align: 'center' });
+
+  // Header info (Tätigkeit, Bearbeiter, Start/End)
+  doc.setFontSize(11);
+  doc.setTextColor(0,0,0);
+
+  const activity = document.getElementById('activity').value || '';
+  const operator = document.getElementById('operator').value || '';
+
+  doc.text(`Tätigkeit: ${activity}`, 14, 28);
+  doc.text(`Bearbeiter: ${operator}`, 14, 34);
+
+  // Use the global start/end (if set) for display in header, but the table will contain per-person times
+  const sd = globalStartDate.value || '-';
+  const sh = globalStartHour.value !== '' ? String(globalStartHour.value).padStart(2,'0') : '--';
+  const sm = globalStartMinute.value !== '' ? String(globalStartMinute.value).padStart(2,'0') : '--';
+  const ed = globalEndDate.value || '-';
+  const eh = globalEndHour.value !== '' ? String(globalEndHour.value).padStart(2,'0') : '--';
+  const em = globalEndMinute.value !== '' ? String(globalEndMinute.value).padStart(2,'0') : '--';
+
+  doc.text(`Start: ${sd} ${sh}:${sm}`, 14, 40);
+  doc.text(`Ende:  ${ed} ${eh}:${em}`, 14, 46);
+
+  // Build table rows from summaryData (only selected persons)
+  const rows = [];
+  for(const [name, t] of Object.entries(summaryData)){
+    // Format start/end strings using individual values (may be empty)
+    const sDate = t.startDate || '-';
+    const sH = (t.startHour === '' || t.startHour === undefined) ? '--' : String(t.startHour).padStart(2,'0');
+    const sM = (t.startMinute === '' || t.startMinute === undefined) ? '--' : String(t.startMinute).padStart(2,'0');
+
+    const eDate = t.endDate || '-';
+    const eH = (t.endHour === '' || t.endHour === undefined) ? '--' : String(t.endHour).padStart(2,'0');
+    const eM = (t.endMinute === '' || t.endMinute === undefined) ? '--' : String(t.endMinute).padStart(2,'0');
+
+    const h = calcHours(t.startDate, t.startHour, t.startMinute, t.endDate, t.endHour, t.endMinute);
+    rows.push([ h.toFixed(2), name, `${sDate} ${sH}:${sM}`, `${eDate} ${eH}:${eM}` ]);
+  }
+
+  // If no rows, notify user and abort PDF
+  if(rows.length === 0){
+    alert('Keine Personen ausgewählt — bitte wähle mindestens eine Person in der Zusammenfassung aus, bevor du ein PDF erstellst.');
+    return;
+  }
+
+  // Table header + config
+  doc.autoTable({
+    startY: 56,
+    head: [
+      [
+        { content: 'Stunden (h)', styles:{ halign:'center' } },
+        { content: 'Name', styles:{ halign:'left' } },
+        { content: 'Start (Datum Zeit)', styles:{ halign:'center' } },
+        { content: 'Ende (Datum Zeit)', styles:{ halign:'center' } }
+      ]
+    ],
+    body: rows,
+    styles: {
+      fontSize: 10,
+      cellPadding: 3,
+      textColor: [0,0,0]
+    },
+    headStyles: {
+      fillColor: [255,165,0], // orange
+      textColor: [13,34,66],  // dark blue text
+      fontStyle: 'bold'
+    },
+    columnStyles: {
+      0: { cellWidth: 22, halign: 'center' },
+      1: { cellWidth: 60, halign: 'left' },
+      2: { cellWidth: 54, halign: 'center' },
+      3: { cellWidth: 54, halign: 'center' }
+    },
+    theme: 'grid',
+    margin: { left: 14, right: 14 }
+  });
+
+  // Add total hours beneath table (right aligned)
+  const finalY = doc.autoTable.previous && doc.autoTable.previous.finalY ? doc.autoTable.previous.finalY : (56 + rows.length*8);
+  const total = rows.reduce((acc,r)=> acc + parseFloat(r[0]), 0);
+  doc.setFontSize(12);
+  doc.setTextColor(13,34,66);
+  doc.text(`Gesamtstunden: ${total.toFixed(2)} h`, pageWidth - 14, finalY + 8, { align: 'right' });
+
+  // Optional: footer with timestamp
+  const createdAt = new Date();
+  const createdTxt = `Erstellt: ${createdAt.toLocaleDateString()} ${createdAt.toLocaleTimeString()}`;
+  doc.setFontSize(9);
+  doc.setTextColor(100);
+  doc.text(createdTxt, 14, 287);
+
+  // Save (download)
+  const filename = `PersonalOrga_${(new Date()).toISOString().slice(0,19).replace(/[:T]/g,'-')}.pdf`;
+  doc.save(filename);
+});
+</script>
+
+</body>
+</html>
